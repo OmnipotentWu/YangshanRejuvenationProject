@@ -25,6 +25,14 @@ interface Item {
 const PAGE_SIZE = 12;
 const cp = SITE_COPY.archives;
 
+type SortMode = "default" | "no-asc" | "no-desc" | "updated-desc" | "updated-asc";
+const noCollator = new Intl.Collator("en", { numeric: true });
+
+function tsOf(s: string): number {
+  const t = Date.parse(s);
+  return Number.isNaN(t) ? 0 : t;
+}
+
 export default function ArchivesPage() {
   const [data, setData] = useState<{ archives: Item[]; tags: string[]; factions: { id: number; title: string; slug: string }[] } | null>(null);
   const [type, setType] = useState<ArchiveType | "all">("all");
@@ -33,6 +41,7 @@ export default function ArchivesPage() {
   const [faction, setFaction] = useState("");
   const [dim, setDim] = useState("");
   const [grade, setGrade] = useState("");
+  const [sort, setSort] = useState<SortMode>("default");
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -57,7 +66,7 @@ export default function ArchivesPage() {
 
   const filtered = useMemo(() => {
     if (!data) return [];
-    return data.archives.filter((a) => {
+    const list = data.archives.filter((a) => {
       if (type !== "all" && a.type !== type) return false;
       if (tag && !a.tags.includes(tag)) return false;
       if (mark && (a.mark || "无") !== mark) return false;
@@ -65,7 +74,14 @@ export default function ArchivesPage() {
       if (dim && grade && (a.stats?.[dim] || "") !== grade) return false;
       return true;
     });
-  }, [data, type, tag, mark, faction, dim, grade]);
+    if (sort === "default") return list;
+    return list.slice().sort((a, b) => {
+      if (sort === "no-asc") return noCollator.compare(a.no, b.no);
+      if (sort === "no-desc") return noCollator.compare(b.no, a.no);
+      const diff = sort === "updated-desc" ? tsOf(b.updated) - tsOf(a.updated) : tsOf(a.updated) - tsOf(b.updated);
+      return diff || noCollator.compare(a.no, b.no);
+    });
+  }, [data, type, tag, mark, faction, dim, grade, sort]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const cur = Math.min(page, pages);
@@ -145,11 +161,21 @@ export default function ArchivesPage() {
             </select>
           </label>
         ) : null}
-        {(tag || mark || faction || dim || grade) ? (
+        <label className="fb-item">
+          <span className="fb-label">{cp.filterSort}</span>
+          <select value={sort} onChange={(e) => { setSort(e.target.value as SortMode); resetPage(); }}>
+            <option value="default">{cp.sortDefault}</option>
+            <option value="no-asc">{cp.sortNoAsc}</option>
+            <option value="no-desc">{cp.sortNoDesc}</option>
+            <option value="updated-desc">{cp.sortUpdatedDesc}</option>
+            <option value="updated-asc">{cp.sortUpdatedAsc}</option>
+          </select>
+        </label>
+        {(tag || mark || faction || dim || grade || sort !== "default") ? (
           <button
             type="button"
             className="fb-clear"
-            onClick={() => { setTag(""); setMark(""); setFaction(""); setDim(""); setGrade(""); resetPage(); }}
+            onClick={() => { setTag(""); setMark(""); setFaction(""); setDim(""); setGrade(""); setSort("default"); resetPage(); }}
           >
             {cp.filterClear}
           </button>
