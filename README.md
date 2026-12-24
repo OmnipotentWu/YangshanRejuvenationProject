@@ -23,11 +23,13 @@ SCP 基金会中文站风格的世界观档案库。**纯静态 + Git 化内容�
 content/              全部档案内容（Git 管理的唯一事实来源）
   anomaly/  person/  faction/  lore/  cihai/   五类档案，每篇一个 .md
   chronicle/          编年史事件，每事件一个 .md（前台 /chronicle）
+  gallery/            画廊收录图档（可选单独建档，前台 /gallery）
   relationships.json  人物关系数据（人员编号关联）
   kinds.json          关系类型列表
 public/
   logos/              势力徽标（webp）
-  uploads/            正文/头像/画廊图片
+  uploads/            正文/头像/画廊原图（仅主动查看时加载）
+  gallery-media/      构建时自动生成的 WebP 缩略图与预览图（不入 Git）
   admin/              Sveltia CMS（config.yml 为表单配置）
 docs/                 部署文档（OAuth Worker 代码、语法指南）
 scripts/              构建辅助脚本（导出、徽标优化、预览、编年史导入等）
@@ -131,6 +133,13 @@ npm run preview      # 本地预览 out/ http://localhost:3000/YangshanRejuvenat
 - **新增关系**：后台「人物关系」→ 在关系数据里添加一行，人员甲乙从下拉选择、类型从下拉选择、备注可空；保存发布即上关系网，无需改任何代码。
 - **新增关系类型**：后台「关系类型」→ 类型列表里加一行即可，关系网图例与筛选自动更新（线型按列表顺序循环分配）。改名/删除旧类型不会使已有关系失效。
 - **将来换自定义域名**：去掉 `next.config.ts` 的 `basePath` 与 `env`，把 `public/admin/config.yml` 的 `public_folder` 改为 `/uploads`，重新部署即可。
+
+### 画廊
+
+- **自动图库索引**：无需手动整理，人物头像、人物画廊、势力徽标和各档案正文插图会在构建时自动汇总进 `/gallery/`，并自动带上对应档案的关联关系。
+- **单独收录图档**：后台「画廊图档」→ 新建，填写编号（`YS-G-###`）、标题、图片、分类、图注、标签，并在「关联档案」中按类型搜索勾选（可多选，与编年史挂接方式一致）。单独收录的图档编号、标题与关联关系以收录条目为准，同一原图不会重复出现。
+- **双向跳转**：画廊卡片与灯箱可直接点击关联档案跳转；对应档案详情页底部自动出现「相关图档」区块，点击可进入图档详情页或在画廊中筛选查看。画廊支持 URL 筛选参数（如 `/gallery/?archive=YS-P-011`、`?tag=...`）与 `#slug` 深链打开灯箱。
+- **加载性能**：`predev` / `prebuild` 会自动运行 `scripts/build-gallery.mjs`，用 Sharp 把原图压缩为 480px 缩略图（WebP，约 15–40KB/张）和 1600px 预览图（WebP，约 100–300KB/张）到 `public/gallery-media/`，并启用浏览器原生懒加载。4MB 的原图不会在网格浏览时被下载，只有主动点击「查看原图」才会加载。该目录按文件大小哈希增量缓存，已加入 `.gitignore`，无需也不应提交。
 
 ### 编年史
 

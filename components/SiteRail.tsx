@@ -17,6 +17,9 @@ const ICONS: Record<string, React.ReactNode> = {
   chronicle: (
     <svg viewBox="0 0 24 24" {...stroke}><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.5 2" /></svg>
   ),
+  gallery: (
+    <svg viewBox="0 0 24 24" {...stroke}><rect x="3.5" y="4" width="17" height="16" /><circle cx="9" cy="9.5" r="1.6" /><path d="M4.5 18l4.5-4.5 3.5 3.5 3-3 4 4" /></svg>
+  ),
   network: (
     <svg viewBox="0 0 24 24" {...stroke}><circle cx="6" cy="6" r="2.6" /><circle cx="18" cy="7" r="2.6" /><circle cx="10" cy="18" r="2.6" /><path d="M8.3 7 15.6 7.2M7 8.4l2 7.2M16.6 9.3l-5 7" /></svg>
   ),
@@ -31,7 +34,7 @@ const ICONS: Record<string, React.ReactNode> = {
   ),
 };
 
-const navIcons = ["home", "archives", "chronicle", "network"];
+const navIcons = ["home", "archives", "chronicle", "gallery", "network"];
 const utilIcons = ["search", "random", "admin"];
 
 function isActive(href: string, pathname: string) {

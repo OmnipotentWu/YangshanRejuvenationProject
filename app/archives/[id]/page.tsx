@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { getArchive, getFactions, getLinkRefs, getLocalNetwork, linkifyMarkdown, parseMeta } from "../../../lib/queries";
 import { includeDrafts, visibleArchives } from "../../../lib/content";
 import { chroniclesForArchive } from "../../../lib/chronicle";
+import { galleryForArchive } from "../../../lib/gallery";
 import { asset } from "../../../lib/assets";
 import { fmtDate } from "../../../lib/format";
 import { SITE_COPY } from "../../../lib/site-copy";
@@ -70,6 +71,7 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
   const dc = SITE_COPY.detail;
   const noParts = splitNo(row.archive_no);
   const events = chroniclesForArchive(row.id);
+  const relGallery = galleryForArchive(row.id);
   let sec = 0;
   const nextSec = () => ++sec;
 
@@ -238,6 +240,24 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
           ) : null}
 
           {events.length ? <RelatedChronicles events={events} /> : null}
+
+          {relGallery.length ? (
+            <section className="rel-gallery">
+              <div className="section-head">
+                <h2>{dc.relatedGalleryTitle}</h2>
+                <Link className="more" href={`/gallery/?archive=${encodeURIComponent(row.id)}`}>{dc.relatedGalleryAll(relGallery.length)} →</Link>
+              </div>
+              <div className="rel-gal-grid">
+                {relGallery.slice(0, 8).map((g) => (
+                  <Link key={g.slug} href={`/gallery/${encodeURIComponent(g.slug)}/`} className="rel-gal-card">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={g.thumb} alt={g.caption || g.title} loading="lazy" decoding="async" width={g.width} height={g.height} />
+                    <span>{g.caption || g.title}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
 
         <aside className="dossier-side">
@@ -283,6 +303,9 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
         <Link href={events.length ? `/chronicle/#${encodeURIComponent(events[0].slug)}` : "/chronicle/"} className="btn">
           {dc.locateChronicle}
         </Link>
+        {relGallery.length ? (
+          <Link href={`/gallery/?archive=${encodeURIComponent(row.id)}`} className="btn">{dc.relatedGalleryTitle}</Link>
+        ) : null}
         <Link href="/random/" className="btn btn-gold">{dc.randomDossier}</Link>
       </div>
     </div>

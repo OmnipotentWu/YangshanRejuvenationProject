@@ -258,6 +258,77 @@ collections:
       - { label: 创建时间, name: created, widget: datetime, format: "YYYY-MM-DD HH:mm:ss", required: false }
       - { label: 更新时间, name: updated, widget: datetime, format: "YYYY-MM-DD HH:mm:ss", required: false }
 
+  # ================= 画廊图档 =================
+  - name: gallery
+    label: 画廊图档
+    label_singular: 画廊图档
+    folder: content/gallery
+    create: true
+    slug: "{{no}}"
+    identifier_field: no
+    fields:
+      - { label: 图档编号, name: no, widget: string, hint: "格式 YS-G-###，如 YS-G-001；同时作为文件名与固定链接标识" }
+      - { label: 图档标题, name: title, widget: string }
+      - { label: 图片, name: image, widget: image, hint: "上传原图即可，构建时会自动生成 WebP 缩略图与预览图，画廊加载不会变慢" }
+      - { label: 分类, name: category, widget: select, options: [人物肖像, 谬误观测, 势力徽标, 场景设定, 其他], default: 其他 }
+      - { label: 图注 / 说明, name: caption, widget: text, required: false }
+      - { label: 标签, name: tags, widget: list, required: false }
+      - { label: 归档日期, name: date, widget: date, format: "YYYY-MM-DD", required: false }
+      - label: 关联档案
+        name: related
+        widget: object
+        required: false
+        hint: "按类型搜索选择档案即可挂接（可多选）；图档会出现在画廊筛选中，并自动显示在对应档案详情页的「相关图档」区块"
+        fields:
+          - label: 关联 · 谬误备案
+            name: anomaly
+            widget: relation
+            collection: anomaly
+            multiple: true
+            value_field: no
+            display_fields: [title]
+            search_fields: [title, no]
+            required: false
+          - label: 关联 · 个体备案
+            name: person
+            widget: relation
+            collection: person
+            multiple: true
+            value_field: no
+            display_fields: [title]
+            search_fields: [title, no, codename]
+            required: false
+          - label: 关联 · 势力情报
+            name: faction
+            widget: relation
+            collection: faction
+            multiple: true
+            value_field: no
+            display_fields: [title]
+            search_fields: [title, no, slug]
+            required: false
+          - label: 关联 · 设定资料
+            name: lore
+            widget: relation
+            collection: lore
+            multiple: true
+            value_field: no
+            display_fields: [title]
+            search_fields: [title, no]
+            required: false
+          - label: 关联 · 仰山辞海
+            name: cihai
+            widget: relation
+            collection: cihai
+            multiple: true
+            value_field: no
+            display_fields: [title]
+            search_fields: [title, no]
+            required: false
+      - { label: 草稿, name: draft, widget: boolean, default: false }
+      - { label: 创建时间, name: created, widget: datetime, format: "YYYY-MM-DD HH:mm:ss", required: false }
+      - { label: 更新时间, name: updated, widget: datetime, format: "YYYY-MM-DD HH:mm:ss", required: false }
+
   # ================= 人物关系 =================
   - name: relations
     label: 人物关系

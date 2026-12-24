@@ -1,6 +1,7 @@
 node_modules/
 .next/
 out/
+/public/gallery-media/
 tools/node/
 tools/node.zip
 tools/verify-features.mjs

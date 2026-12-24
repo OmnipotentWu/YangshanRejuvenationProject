@@ -1,11 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { asset } from "../lib/assets";
 import { SITE_COPY } from "../lib/site-copy";
 
 export default function Gallery({ items }: { items: { src: string; caption?: string }[] }) {
   const [open, setOpen] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (open === null) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null);
+      else if (e.key === "ArrowRight") setOpen((i) => (i === null || i >= items.length - 1 ? i : i + 1));
+      else if (e.key === "ArrowLeft") setOpen((i) => (i === null || i <= 0 ? i : i - 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open !== null, items.length]);
+
   if (!items.length) return null;
   return (
     <>
@@ -14,14 +31,14 @@ export default function Gallery({ items }: { items: { src: string; caption?: str
         {items.map((g, i) => (
           <figure key={g.src} className="gal-card" onClick={() => setOpen(i)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={asset(g.src)} alt={g.caption || "图档"} />
+            <img src={asset(g.src)} alt={g.caption || "图档"} loading="lazy" decoding="async" />
             {g.caption ? <figcaption>{g.caption}</figcaption> : null}
           </figure>
         ))}
       </div>
       {open !== null && items[open] ? (
-        <div className="lightbox" onClick={() => setOpen(null)}>
-          <button type="button" className="lb-close" aria-label="关闭">×</button>
+        <div className="lightbox" role="dialog" aria-modal="true" onClick={() => setOpen(null)}>
+          <button type="button" className="lb-close" aria-label="关闭" onClick={() => setOpen(null)}>×</button>
           {open > 0 ? (
             <button type="button" className="lb-nav lb-prev" aria-label="上一张" onClick={(e) => { e.stopPropagation(); setOpen(open - 1); }}>‹</button>
           ) : null}

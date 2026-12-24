@@ -15,7 +15,7 @@ interface Hit {
 
 export default function SearchPage() {
   const [q, setQ] = useState("");
-  const [groups, setGroups] = useState<Partial<Record<ArchiveType, Hit[]>>>({});
+  const [groups, setGroups] = useState<Partial<Record<string, Hit[]>>>({});
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [started, setStarted] = useState(false);
@@ -46,7 +46,7 @@ export default function SearchPage() {
         const d = await r.data();
         if (d.meta?.archive_type) hits.push(d);
       }
-      const g: Partial<Record<ArchiveType, Hit[]>> = {};
+      const g: Partial<Record<string, Hit[]>> = {};
       for (const h of hits) {
         const t = h.meta.archive_type as ArchiveType;
         (g[t] ||= []).push(h);
@@ -105,11 +105,11 @@ export default function SearchPage() {
         <p className="search-hint">{SITE_COPY.search.hint}</p>
       ) : null}
 
-      {TYPE_ORDER.map((t) =>
+      {([...TYPE_ORDER, "gallery"] as const).map((t) =>
         groups[t]?.length ? (
           <div key={t} className="result-group">
             <h3>
-              {TYPE_META[t].label}{" "}
+              {t === "gallery" ? SITE_COPY.search.galleryLabel : TYPE_META[t].label}{" "}
               <span className="muted mono" style={{ fontSize: 12 }}>{groups[t]!.length}</span>
             </h3>
             {groups[t]!.map((h, i) => (

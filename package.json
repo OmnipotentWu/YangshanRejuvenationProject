@@ -4,7 +4,9 @@
   "private": true,
   "description": "仰山复兴计划 · 档案库网站（静态版 / Git 化管理）",
   "scripts": {
+    "predev": "node scripts/build-gallery.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/build-gallery.mjs",
     "build": "next build",
     "postbuild": "pagefind --site out --output-subdir pagefind",
     "preview": "node scripts/preview.mjs",
