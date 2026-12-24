@@ -1,6 +1,5 @@
-// 日期显示格式化：content frontmatter 的 created/updated 被 YAML 解析为
-// Date 对象，String() 后形如 "Mon Oct 20 2026 20:03:00 GMT+0800 ..."，
-// 也可能已是 ISO / "YYYY-MM-DD HH:mm:ss" 字符串。统一输出 YYYY-MM-DD，空值回退 "--"。
+// 日期显示格式化：输入为 content.ts 规范化后的 ISO 字符串或 "YYYY-MM-DD HH:mm:ss"，
+// 统一取日期部分输出 YYYY-MM-DD（不做时区换算），空值回退 "--"。
 export function fmtDate(s?: string | null): string {
   const t = (s || "").trim();
   if (!t) return "--";

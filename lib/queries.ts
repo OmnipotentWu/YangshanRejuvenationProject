@@ -31,9 +31,13 @@ export function stats() {
 }
 
 export function latestArchives(n: number) {
+  const ts = (s: string) => {
+    const t = Date.parse(s);
+    return Number.isNaN(t) ? 0 : t;
+  };
   return publishedArchives()
     .slice()
-    .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1) || (a.id < b.id ? 1 : -1))
+    .sort((a, b) => ts(b.updated_at) - ts(a.updated_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
     .slice(0, n)
     .map((a) => ({ id: a.id, type: a.type, title: a.title, archive_no: a.archive_no, codename: a.codename, updated_at: a.updated_at }));
 }

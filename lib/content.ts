@@ -1,4 +1,5 @@
 // 构建时内容加载器：content/<type>/*.md → 内存档案对象（替代原 SQLite 数据层）
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -50,9 +51,60 @@ function buildMeta(type: ArchiveType, d: Record<string, any>): ArchiveMeta {
   return {};
 }
 
+function toWallIso(value: unknown): string {
+  if (value instanceof Date && !isNaN(value.getTime())) return value.toISOString();
+  const s = String(value ?? "").trim();
+  if (!s) return "";
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?/);
+  if (m) return `${m[1]}T${m[2]}:${m[3] || "00"}.000Z`;
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? "" : d.toISOString();
+}
+
+function tsOf(iso: string): number {
+  const t = iso ? Date.parse(iso) : 0;
+  return Number.isNaN(t) ? 0 : t;
+}
+
+let gitTimesCache: Map<string, string> | null = null;
+
+function loadGitUpdatedTimes(): Map<string, string> {
+  if (gitTimesCache) return gitTimesCache;
+  const map = new Map<string, string>();
+  gitTimesCache = map;
+  try {
+    const raw = execFileSync(
+      "git",
+      [
+        "-c", "core.quotePath=false",
+        "log", "--format=%H%x09%cI", "--name-only", "--",
+        ...TYPE_ORDER.map((t) => `content/${t}`),
+      ],
+      { cwd: process.cwd(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }
+    );
+    const commits = new Set<string>();
+    let wallIso = "";
+    for (const line of raw.split(/\r?\n/)) {
+      const m = line.match(/^([0-9a-f]{40})\t(.+)$/);
+      if (m) {
+        commits.add(m[1]);
+        wallIso = new Date(Date.parse(m[2]) + 8 * 3600 * 1000).toISOString();
+      } else {
+        const file = line.trim().replace(/^"|"$/g, "");
+        if (file && wallIso && !map.has(file)) map.set(file, wallIso);
+      }
+    }
+    if (commits.size < 2) map.clear();
+  } catch {
+    map.clear();
+  }
+  return map;
+}
+
 export function loadArchives(): Archive[] {
   if (cache) return cache;
   const contentDir = path.join(process.cwd(), "content");
+  const gitTimes = loadGitUpdatedTimes();
   const out: Archive[] = [];
   for (const type of TYPE_ORDER) {
     const dir = path.join(contentDir, type);
@@ -62,6 +114,11 @@ export function loadArchives(): Archive[] {
       const { data, content } = matter(raw);
       const status = data.draft ? "draft" : "published";
       const tags: Tag[] = (data.tags || []).map((name: string, i: number) => ({ id: i + 1, name: String(name) }));
+      const fmCreated = toWallIso(data.created);
+      const fmUpdated = toWallIso(data.updated);
+      const gitUpdated = gitTimes.get(path.posix.join("content", type, file)) || "";
+      const updatedAt = tsOf(gitUpdated) > tsOf(fmUpdated) ? gitUpdated : fmUpdated || gitUpdated || fmCreated;
+      const createdAt = fmCreated || gitUpdated || updatedAt;
       out.push({
         id: String(data.no || file.replace(/\.md$/, "").toUpperCase()),
         archive_no: String(data.no || file.replace(/\.md$/, "").toUpperCase()),
@@ -75,8 +132,8 @@ export function loadArchives(): Archive[] {
         status,
         source_file: null,
         created_by: null,
-        created_at: String(data.created || ""),
-        updated_at: String(data.updated || ""),
+        created_at: createdAt,
+        updated_at: updatedAt,
         tags,
       } as Archive);
     }
