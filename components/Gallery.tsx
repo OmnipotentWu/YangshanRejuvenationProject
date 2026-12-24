@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { asset } from "../lib/assets";
 import { SITE_COPY } from "../lib/site-copy";
 
@@ -36,9 +37,9 @@ export default function Gallery({ items }: { items: { src: string; caption?: str
           </figure>
         ))}
       </div>
-      {open !== null && items[open] ? (
+      {open !== null && items[open] && typeof document !== "undefined" ? createPortal(
         <div className="lightbox" role="dialog" aria-modal="true" onClick={() => setOpen(null)}>
-          <button type="button" className="lb-close" aria-label="关闭" onClick={() => setOpen(null)}>×</button>
+          <button type="button" className="lb-close" aria-label="关闭" onClick={(e) => { e.stopPropagation(); setOpen(null); }}>×</button>
           {open > 0 ? (
             <button type="button" className="lb-nav lb-prev" aria-label="上一张" onClick={(e) => { e.stopPropagation(); setOpen(open - 1); }}>‹</button>
           ) : null}
@@ -48,7 +49,8 @@ export default function Gallery({ items }: { items: { src: string; caption?: str
           {open < items.length - 1 ? (
             <button type="button" className="lb-nav lb-next" aria-label="下一张" onClick={(e) => { e.stopPropagation(); setOpen(open + 1); }}>›</button>
           ) : null}
-        </div>
+        </div>,
+        document.body
       ) : null}
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GalleryItem } from "../lib/gallery";
 import { SITE_COPY } from "../lib/site-copy";
@@ -13,8 +14,11 @@ export default function GalleryBoard({ items, categories }: { items: GalleryItem
   const [archive, setArchive] = useState("");
   const [q, setQ] = useState("");
   const [openSlug, setOpenSlug] = useState<string | null>(null);
-  const [zoomed, setZoomed] = useState(false);
+  const [zoomDims, setZoomDims] = useState<{ w: number; h: number } | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const zoomAnchor = useRef<{ px: number; py: number }>({ px: 0.5, py: 0.5 });
+  const zoomed = zoomDims !== null;
 
   const tags = useMemo(
     () => [...new Set(items.flatMap((i) => i.tags))].sort((a, b) => a.localeCompare(b, "zh")),
@@ -108,25 +112,64 @@ export default function GalleryBoard({ items, categories }: { items: GalleryItem
     });
   }
 
+  function resetZoom() {
+    zoomAnchor.current = { px: 0.5, py: 0.5 };
+    setZoomDims(null);
+  }
+
   function openLightbox(slug: string) {
-    setZoomed(false);
+    resetZoom();
     setOpenSlug(slug);
     syncUrl((u) => { u.hash = `#${encodeURIComponent(slug)}`; });
   }
 
   function closeLightbox() {
+    resetZoom();
     setOpenSlug(null);
-    setZoomed(false);
     syncUrl((u) => { u.hash = ""; });
   }
 
   function stepLightbox(delta: number) {
     if (openIdx < 0 || !navList.length) return;
     const next = navList[(openIdx + delta + navList.length) % navList.length];
-    setZoomed(false);
+    resetZoom();
     setOpenSlug(next.slug);
     syncUrl((u) => { u.hash = `#${encodeURIComponent(next.slug)}`; });
   }
+
+  function toggleZoom(e?: React.MouseEvent<HTMLImageElement>) {
+    if (zoomDims) {
+      resetZoom();
+      const st = stageRef.current;
+      if (st) { st.scrollLeft = 0; st.scrollTop = 0; }
+      return;
+    }
+    const img = e?.currentTarget || stageRef.current?.querySelector("img");
+    if (!img) return;
+    const r = img.getBoundingClientRect();
+    let px = 0.5;
+    let py = 0.5;
+    if (e && (e.clientX !== 0 || e.clientY !== 0)) {
+      px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    }
+    zoomAnchor.current = { px, py };
+    setZoomDims({ w: Math.max(1, Math.round(r.width * 2)), h: Math.max(1, Math.round(r.height * 2)) });
+  }
+
+  useEffect(() => {
+    if (!zoomDims || !stageRef.current) return;
+    const st = stageRef.current;
+    const a = zoomAnchor.current;
+    st.scrollLeft = Math.max(0, a.px * zoomDims.w - st.clientWidth / 2);
+    st.scrollTop = Math.max(0, a.py * zoomDims.h - st.clientHeight / 2);
+  }, [zoomDims]);
+
+  useEffect(() => {
+    if (zoomDims) return;
+    const st = stageRef.current;
+    if (st) { st.scrollLeft = 0; st.scrollTop = 0; }
+  }, [openItem?.slug, zoomDims]);
 
   useEffect(() => {
     if (!openItem) return;
@@ -150,6 +193,63 @@ export default function GalleryBoard({ items, categories }: { items: GalleryItem
   }, [openItem?.slug, openIdx, navList.length]);
 
   const hasFilter = !!(category || tag || archive || q.trim());
+
+  const lightbox = openItem && typeof document !== "undefined" ? createPortal(
+    <div className="lightbox gbc-lightbox" role="dialog" aria-modal="true" aria-label={openItem.title} onClick={closeLightbox}>
+      <button type="button" className="lb-close" aria-label={gc.lightboxClose} onClick={(e) => { e.stopPropagation(); closeLightbox(); }}>×</button>
+      {navList.length > 1 ? (
+        <>
+          <button type="button" className="lb-nav lb-prev" aria-label={gc.lightboxPrev} onClick={(e) => { e.stopPropagation(); stepLightbox(-1); }}>‹</button>
+          <button type="button" className="lb-nav lb-next" aria-label={gc.lightboxNext} onClick={(e) => { e.stopPropagation(); stepLightbox(1); }}>›</button>
+        </>
+      ) : null}
+      <div
+        ref={stageRef}
+        className={`gbc-lb-stage${zoomed ? " is-zoomed" : ""}`}
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => { touchStartX.current = e.touches[0]?.clientX ?? null; }}
+        onTouchEnd={(e) => {
+          const endX = e.changedTouches[0]?.clientX ?? null;
+          if (!zoomed && touchStartX.current != null && endX != null && Math.abs(endX - touchStartX.current) > 55) {
+            stepLightbox(endX < touchStartX.current ? 1 : -1);
+          }
+          touchStartX.current = null;
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={openItem.full}
+          alt={openItem.caption || openItem.title}
+          style={zoomDims ? { width: zoomDims.w, height: zoomDims.h, maxWidth: "none", maxHeight: "none" } : undefined}
+          onClick={toggleZoom}
+          draggable={false}
+          title={zoomed ? gc.zoomOut : gc.zoomIn}
+        />
+      </div>
+      <div className="gbc-lb-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="gbc-lb-head">
+          <span className="mono gbc-lb-count">{openIdx + 1} / {navList.length}</span>
+          <span className="gbc-cat-inline">{openItem.category}</span>
+          <strong>{openItem.title}</strong>
+        </div>
+        {openItem.caption && openItem.caption !== openItem.title ? <p className="gbc-lb-cap">{openItem.caption}</p> : null}
+        {openItem.related.length ? (
+          <div className="gbc-lb-rels">
+            <span className="gbc-rel-label">{gc.relatedLabel}</span>
+            {openItem.related.map((r) => (
+              <Link key={r.id} href={`/archives/${r.id}/`} className="gbc-rel">{r.title}</Link>
+            ))}
+          </div>
+        ) : null}
+        <div className="gbc-lb-actions">
+          <button type="button" className="gbc-zoom-btn" onClick={() => toggleZoom()}>{zoomed ? gc.zoomOut : gc.zoomIn}</button>
+          <Link href={`/gallery/${encodeURIComponent(openItem.slug)}/`}>{gc.detailLink} →</Link>
+          <a href={openItem.image} target="_blank" rel="noreferrer">{gc.viewOriginal} ↗</a>
+        </div>
+      </div>
+    </div>,
+    document.body
+  ) : null;
 
   return (
     <div className="gal-board">
@@ -223,57 +323,7 @@ export default function GalleryBoard({ items, categories }: { items: GalleryItem
         <p className="muted gal-empty">{gc.empty}</p>
       )}
 
-      {openItem ? (
-        <div className="lightbox gbc-lightbox" role="dialog" aria-modal="true" aria-label={openItem.title} onClick={closeLightbox}>
-          <button type="button" className="lb-close" aria-label={gc.lightboxClose} onClick={(e) => { e.stopPropagation(); closeLightbox(); }}>×</button>
-          {navList.length > 1 ? (
-            <>
-              <button type="button" className="lb-nav lb-prev" aria-label={gc.lightboxPrev} onClick={(e) => { e.stopPropagation(); stepLightbox(-1); }}>‹</button>
-              <button type="button" className="lb-nav lb-next" aria-label={gc.lightboxNext} onClick={(e) => { e.stopPropagation(); stepLightbox(1); }}>›</button>
-            </>
-          ) : null}
-          <div
-            className={`gbc-lb-stage${zoomed ? " is-zoomed" : ""}`}
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => { touchStartX.current = e.touches[0]?.clientX ?? null; }}
-            onTouchEnd={(e) => {
-              const endX = e.changedTouches[0]?.clientX ?? null;
-              if (touchStartX.current != null && endX != null && Math.abs(endX - touchStartX.current) > 55) {
-                stepLightbox(endX < touchStartX.current ? 1 : -1);
-              }
-              touchStartX.current = null;
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={openItem.full}
-              alt={openItem.caption || openItem.title}
-              onClick={() => setZoomed((z) => !z)}
-              title={zoomed ? undefined : "点击放大细节"}
-            />
-          </div>
-          <div className="gbc-lb-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="gbc-lb-head">
-              <span className="mono gbc-lb-count">{openIdx + 1} / {navList.length}</span>
-              <span className="gbc-cat-inline">{openItem.category}</span>
-              <strong>{openItem.title}</strong>
-            </div>
-            {openItem.caption && openItem.caption !== openItem.title ? <p className="gbc-lb-cap">{openItem.caption}</p> : null}
-            {openItem.related.length ? (
-              <div className="gbc-lb-rels">
-                <span className="gbc-rel-label">{gc.relatedLabel}</span>
-                {openItem.related.map((r) => (
-                  <Link key={r.id} href={`/archives/${r.id}/`} className="gbc-rel">{r.title}</Link>
-                ))}
-              </div>
-            ) : null}
-            <div className="gbc-lb-actions">
-              <Link href={`/gallery/${encodeURIComponent(openItem.slug)}/`}>{gc.detailLink} →</Link>
-              <a href={openItem.image} target="_blank" rel="noreferrer">{gc.viewOriginal} ↗</a>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {lightbox}
     </div>
   );
 }

@@ -154,6 +154,8 @@ export const SITE_COPY = {
     lightboxPrev: "上一张",
     lightboxNext: "下一张",
     lightboxClose: "关闭",
+    zoomIn: "放大 2 倍",
+    zoomOut: "还原大小",
     metaNo: "图档编号",
     metaCategory: "分类",
     metaTags: "标签",
