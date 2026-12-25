@@ -273,7 +273,7 @@ collections:
       - { label: 分类, name: category, widget: select, options: [人物肖像, 谬误观测, 势力徽标, 场景设定, 其他], default: 其他 }
       - { label: 图注 / 说明, name: caption, widget: text, required: false }
       - { label: 标签, name: tags, widget: list, required: false }
-      - { label: 归档日期, name: date, widget: date, format: "YYYY-MM-DD", required: false }
+      - { label: 归档日期, name: date, widget: datetime, type: date, format: "YYYY-MM-DD", required: false }
       - label: 关联档案
         name: related
         widget: object
