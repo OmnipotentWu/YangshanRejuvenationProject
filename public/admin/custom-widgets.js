@@ -223,18 +223,47 @@
     return prefix + s;
   }
 
+  var COLLECTION_FALLBACKS = {
+    anomaly: { folder: "content/anomaly", prefix: "YS-M-" },
+    person: { folder: "content/person", prefix: "YS-P-" },
+    faction: { folder: "content/faction", prefix: "YS-F-" },
+    lore: { folder: "content/lore", prefix: "YS-L-" },
+    cihai: { folder: "content/cihai", prefix: "YS-C-" },
+    gallery: { folder: "content/gallery", prefix: "YS-G-" },
+  };
+
   function getFieldProp(field, key) {
     if (!field) return undefined;
     if (typeof field.get === "function") return field.get(key);
     return field[key];
   }
 
+  function currentCollectionName() {
+    var m = /#\/collections\/([^/?#]+)/.exec(window.location.hash || "");
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+
+  function resolveWidgetConfig(field) {
+    var collName = currentCollectionName();
+    var fb = collName && COLLECTION_FALLBACKS[collName];
+
+    var prefix = getFieldProp(field, "prefix");
+    var folder = getFieldProp(field, "folder");
+
+    if (!prefix) {
+      var hint = getFieldProp(field, "hint");
+      var m = hint && /([A-Za-z]+-[A-Za-z]+-)/.exec(hint);
+      if (m) prefix = m[1].toUpperCase();
+    }
+    if (!prefix && fb) prefix = fb.prefix;
+    if (!folder && fb) folder = fb.folder;
+    if (!folder && collName) folder = "content/" + collName;
+
+    return { prefix: prefix ? String(prefix) : "", folder: folder ? String(folder) : "" };
+  }
+
   function derivePrefix(field) {
-    var rawPrefix = getFieldProp(field, "prefix");
-    if (rawPrefix) return String(rawPrefix);
-    var hint = getFieldProp(field, "hint");
-    var m = hint && /([A-Za-z]+-[A-Za-z]+-)/.exec(hint);
-    return m ? m[1].toUpperCase() : "";
+    return resolveWidgetConfig(field).prefix;
   }
 
   function register() {
@@ -258,9 +287,9 @@
 
       handleClick() {
         if (this.state.loading) return;
-        var field = this.props.field || {};
-        var prefix = derivePrefix(field);
-        var folder = getFieldProp(field, "folder") || "";
+        var cfg = resolveWidgetConfig(this.props.field || {});
+        var prefix = cfg.prefix;
+        var folder = cfg.folder;
         var self = this;
 
         if (!prefix || !folder) {
