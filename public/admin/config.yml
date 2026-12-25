@@ -23,7 +23,7 @@ collections:
     slug: "{{no}}"
     identifier_field: no
     fields:
-      - { label: 档案编号, name: no, widget: string, hint: "格式 YS-M-###，如 YS-M-010" }
+      - { label: 档案编号, name: no, widget: auto-no, prefix: YS-M-, folder: content/anomaly, hint: "格式 YS-M-###，如 YS-M-010；点右侧「自动编号」可自动填入下一个编号" }
       - { label: 谬误识别名, name: title, widget: string }
       - { label: 特殊谬误标记, name: specialMark, widget: select, options: [远古谬误, 已崩解谬误, 谬误科技, 已合并谬误, 无], default: 无 }
       - { label: 谬误描述, name: desc, widget: markdown }
@@ -49,7 +49,7 @@ collections:
     slug: "{{no}}"
     identifier_field: no
     fields:
-      - { label: 档案编号, name: no, widget: string, hint: "格式 YS-P-###" }
+      - { label: 档案编号, name: no, widget: auto-no, prefix: YS-P-, folder: content/person, hint: "格式 YS-P-###；点右侧「自动编号」可自动填入下一个编号" }
       - { label: 姓名, name: title, widget: string }
       - { label: 识别代称, name: codename, widget: string, required: false }
       - { label: 性别, name: gender, widget: string, required: false }
@@ -103,7 +103,7 @@ collections:
     slug: "{{no}}"
     identifier_field: no
     fields:
-      - { label: 档案编号, name: no, widget: string, hint: "格式 YS-F-###" }
+      - { label: 档案编号, name: no, widget: auto-no, prefix: YS-F-, folder: content/faction, hint: "格式 YS-F-###；点右侧「自动编号」可自动填入下一个编号" }
       - { label: 势力名称, name: title, widget: string }
       - { label: 口号 / 宗旨, name: slogan, widget: string, required: false }
       - { label: 势力标识 slug, name: slug, widget: string, hint: "小写字母/数字/短横线；个体备案的「势力归属」按此匹配，关系网据此联动" }
@@ -125,7 +125,7 @@ collections:
     slug: "{{no}}"
     identifier_field: no
     fields:
-      - { label: 档案编号, name: no, widget: string, hint: "格式 YS-L-###" }
+      - { label: 档案编号, name: no, widget: auto-no, prefix: YS-L-, folder: content/lore, hint: "格式 YS-L-###；点右侧「自动编号」可自动填入下一个编号" }
       - { label: 标题, name: title, widget: string }
       - { label: 正文, name: body, widget: markdown }
       - { label: 摘要, name: summary, widget: text, required: false }
@@ -143,7 +143,7 @@ collections:
     slug: "{{no}}"
     identifier_field: no
     fields:
-      - { label: 档案编号, name: no, widget: string, hint: "格式 YS-C-###" }
+      - { label: 档案编号, name: no, widget: auto-no, prefix: YS-C-, folder: content/cihai, hint: "格式 YS-C-###；点右侧「自动编号」可自动填入下一个编号" }
       - { label: 词条名, name: title, widget: string }
       - { label: 正文, name: body, widget: markdown }
       - { label: 摘要, name: summary, widget: text, required: false }
@@ -267,7 +267,7 @@ collections:
     slug: "{{no}}"
     identifier_field: no
     fields:
-      - { label: 图档编号, name: no, widget: string, hint: "格式 YS-G-###，如 YS-G-001；同时作为文件名与固定链接标识" }
+      - { label: 图档编号, name: no, widget: auto-no, prefix: YS-G-, folder: content/gallery, hint: "格式 YS-G-###，如 YS-G-001；同时作为文件名与固定链接标识。点右侧「自动编号」自动填入下一个编号" }
       - { label: 图档标题, name: title, widget: string }
       - { label: 图片, name: image, widget: image, hint: "上传原图即可，构建时会自动生成 WebP 缩略图与预览图，画廊加载不会变慢" }
       - { label: 分类, name: category, widget: select, options: [人物肖像, 谬误观测, 势力徽标, 场景设定, 其他], default: 其他 }
