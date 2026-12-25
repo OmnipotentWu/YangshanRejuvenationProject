@@ -59,31 +59,38 @@
     });
   }
 
+  function fetchTextOk(promise) {
+    return promise.then(
+      function (res) {
+        return res.ok ? res.text() : Promise.reject(new Error("HTTP " + res.status));
+      },
+      function (err) {
+        return Promise.reject(err);
+      }
+    );
+  }
+
   function fetchFileText(item, token) {
-    var attempts = [];
+    var jobs = [];
     if (item.download_url) {
-      attempts.push(function () {
-        return fetch(item.download_url, { signal: timeoutSignal(15000) });
-      });
+      jobs.push(
+        fetchTextOk(fetch(item.download_url, { signal: timeoutSignal(12000) }))
+      );
     }
     if (item.url) {
-      attempts.push(function () {
-        return apiFetch(item.url, token, true);
+      jobs.push(
+        fetchTextOk(apiFetch(item.url, token, true))
+      );
+    }
+    if (!jobs.length) return Promise.resolve("");
+    if (typeof Promise.any === "function") {
+      return Promise.any(jobs).catch(function () {
+        return "";
       });
     }
-    var idx = 0;
-    function tryNext() {
-      if (idx >= attempts.length) return Promise.resolve("");
-      var run = attempts[idx++];
-      return run()
-        .then(function (res) {
-          return res.ok ? res.text() : tryNext();
-        })
-        .catch(function () {
-          return tryNext();
-        });
-    }
-    return tryNext();
+    return jobs[0].catch(function () {
+      return jobs[1] || Promise.resolve("");
+    });
   }
 
   function matchPrefixNumbers(value, prefix) {
@@ -126,6 +133,48 @@
     });
   }
 
+  function fetchListJson(url, token, attempt) {
+    return apiFetch(url, token, false)
+      .then(function (res) {
+        if (res.status === 404) return [];
+        if (!res.ok) {
+          var limited = res.headers.get("x-ratelimit-remaining") === "0";
+          if ((limited || res.status === 429 || res.status >= 500) && attempt < 2) {
+            return new Promise(function (resolve) {
+              setTimeout(function () {
+                resolve(fetchListJson(url, token, attempt + 1));
+              }, 1000 * (attempt + 1));
+            });
+          }
+          return res
+            .json()
+            .catch(function () {
+              return {};
+            })
+            .then(function (body) {
+              var detail = body && body.message ? body.message : "";
+              var msg = detail || "HTTP " + res.status;
+              if (limited) {
+                msg = "GitHub API 匿名访问频率超限：请确认已登录后台后重试（登录账号额度更高）";
+              }
+              throw new Error(msg);
+            });
+        }
+        return res.json();
+      })
+      .catch(function (err) {
+        if (err && /^GitHub API|^Bad |^Not Found/.test(err.message || "")) throw err;
+        if (attempt < 2) {
+          return new Promise(function (resolve) {
+            setTimeout(function () {
+              resolve(fetchListJson(url, token, attempt + 1));
+            }, 1000 * (attempt + 1));
+          });
+        }
+        throw err;
+      });
+  }
+
   function findNextNumber(prefix, folder) {
     return Promise.all([getBackendInfo()]).then(function (arr) {
       var info = arr[0];
@@ -142,26 +191,7 @@
         "?ref=" +
         encodeURIComponent(info.branch);
 
-      return apiFetch(listUrl, token, false)
-        .then(function (res) {
-          if (res.status === 404) return [];
-          if (!res.ok) {
-            return res
-              .json()
-              .catch(function () {
-                return {};
-              })
-              .then(function (body) {
-                var detail = body && body.message ? body.message : "";
-                var msg = detail || "HTTP " + res.status;
-                if (res.headers.get("x-ratelimit-remaining") === "0") {
-                  msg = "GitHub API 访问频率超限，请约一小时后重试（或使用已登录后台的账号）";
-                }
-                throw new Error(msg);
-              });
-          }
-          return res.json();
-        })
+      return fetchListJson(listUrl, token, 0)
         .then(function (items) {
           if (!Array.isArray(items)) return [];
           var files = items.filter(function (it) {
@@ -193,9 +223,17 @@
     return prefix + s;
   }
 
+  function getFieldProp(field, key) {
+    if (!field) return undefined;
+    if (typeof field.get === "function") return field.get(key);
+    return field[key];
+  }
+
   function derivePrefix(field) {
-    if (field.prefix) return String(field.prefix);
-    var m = field.hint && /([A-Za-z]+-[A-Za-z]+-)/.exec(field.hint);
+    var rawPrefix = getFieldProp(field, "prefix");
+    if (rawPrefix) return String(rawPrefix);
+    var hint = getFieldProp(field, "hint");
+    var m = hint && /([A-Za-z]+-[A-Za-z]+-)/.exec(hint);
     return m ? m[1].toUpperCase() : "";
   }
 
@@ -222,7 +260,7 @@
         if (this.state.loading) return;
         var field = this.props.field || {};
         var prefix = derivePrefix(field);
-        var folder = field.folder || "";
+        var folder = getFieldProp(field, "folder") || "";
         var self = this;
 
         if (!prefix || !folder) {
@@ -292,7 +330,7 @@
             value: value,
             placeholder: prefix ? formatNo(prefix, 1) : "",
             onChange: this.handleInput,
-            "aria-label": field.label || field.name || "编号",
+            "aria-label": getFieldProp(field, "label") || getFieldProp(field, "name") || "编号",
           }),
           h(
             "button",
